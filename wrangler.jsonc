@@ -5,6 +5,6 @@
   "assets": { "directory": "./docs", "binding": "ASSETS" },
   "kv_namespaces": [
     // id is filled in after: npx wrangler kv namespace create BOOTHS
-    { "binding": "BOOTHS", "id": "REPLACE_WITH_KV_ID" }
+    { "binding": "BOOTHS", "id": "34323d5c2af24ed1b32aea0ff86cb306" }
   ]
 }
