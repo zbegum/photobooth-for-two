@@ -98,8 +98,9 @@ button[disabled]{opacity:.4;cursor:default}
 .slot.now{outline:3px solid var(--ink);outline-offset:3px}
 .dots{position:absolute;top:12px;right:12px;display:flex;gap:6px;z-index:2;opacity:0;transition:opacity .2s}
 .slot.now .dots{opacity:1}
-.dots i{width:9px;height:9px;border-radius:50%;border:1.5px solid #ffffffb0}
-.dots i.on{background:#fff;box-shadow:0 0 8px #fff}
+.dots i{font-style:normal;font-size:15px;line-height:1;color:transparent;-webkit-text-stroke:1.3px #ffffffc0;transition:color .1s,transform .15s}
+.dots i.on{color:#fff;-webkit-text-stroke:0;text-shadow:0 0 8px #fff;transform:scale(1.2)}
+.prompt:empty{display:none}
 .prompt{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:2;background:#fbf9f4;color:var(--ink);font:400 13px var(--type);padding:3px 10px;width:max-content;max-width:86%;text-align:center;opacity:0;transition:opacity .3s}
 .slot.now .prompt,.slot.show .prompt{opacity:1}
 .flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:3}
@@ -125,7 +126,7 @@ button[disabled]{opacity:.4;cursor:default}
     <div class="top"><button class="mute" id="mute" aria-pressed="false">Sound on</button></div>
     <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 29 4.5 17.6a7.2 7.2 0 0 1 10.2-10.2L16 8.7V29Z" fill="currentColor"/><path d="M16 29 27.5 17.6a7.2 7.2 0 0 0-10.2-10.2L16 8.7" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3 2.4"/></svg>
     <h1 id="title"><span>Half here</span><span>half there</span><span>one strip</span></h1>
-    <p class="lede" id="lede">Four frames, each with a pose to hit, starting with a heart you make together across the middle line. Take your side, send the link, and your friend poses into the other side. The booth prints the strip when you're both in.</p>
+    <p class="lede" id="lede">Four frames, starting with a heart you make together across the middle line. Take your side, send the link, and your friend poses into the other side. The booth prints the strip when you're both in.</p>
     <div class="frames" id="frames" role="radiogroup" aria-label="Frame"><span>Frame</span>
       <button role="radio" data-f="film"><i></i>Film</button><button role="radio" data-f="classic"><i></i>Classic</button><button role="radio" data-f="black"><i></i>Black</button><button role="radio" data-f="cream"><i></i>Cream</button>
     </div>
@@ -157,7 +158,8 @@ const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const N=4, HW=640, HH=720, BPM=92, BEAT=60/BPM;   // a half is 640x720 (8:9); a frame is 1280x720 (16:9)
 // the first frame is always the heart: each of you makes half a heart with one hand, fingertips on the middle line
 const HEART_D='M50 88 12 52C-2 38 4 14 24 12c12-1 21 6 26 16 5-10 14-17 26-16 20 2 26 26 12 40Z';
-const HEART_GUIDE=`<svg class="heartGuide" viewBox="0 0 100 100" aria-hidden="true"><path d="${HEART_D}" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="7 6" stroke-linecap="round"/><line x1="50" y1="4" x2="50" y2="96" stroke="#fff8" stroke-width="1.5"/></svg>`;const POSES=['Make half a heart with one hand, fingertips on the middle line','Act shocked','Lean into the middle','Point at each other','Blow a kiss','Pretend to whisper a secret','Peace sign','Dramatic look away','Silliest face you have','Chin on hand, very serious','High five across the line','Laugh like it was hilarious','Cool, unbothered','Wave hello','Flex'];
+const HEART_GUIDE=`<svg class="heartGuide" viewBox="0 0 100 100" aria-hidden="true"><path d="${HEART_D}" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="7 6" stroke-linecap="round"/><line x1="50" y1="4" x2="50" y2="96" stroke="#fff8" stroke-width="1.5"/></svg>`;
+const PROMPTS=['Half a heart ♥','','',''];   // only the first frame has a prompt; the other three are free
 const st={caption:'',at:Date.now(),frame:'film',L:null,R:null,role:'host',side:'L',id:null,mine:[],host:null,poses:null,stream:null,busy:false,poll:null};
 const hint=t=>$('#hint').textContent=t;
 const show=(id,on)=>$(id).hidden=!on;
@@ -171,7 +173,7 @@ const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // --- strip markup and torn paper edge ---
 const strip=$('#strip');
-strip.innerHTML=Array.from({length:N},(_,i)=>`<div class="slot" id="s${i}"><div class="half" id="L${i}"><span class="label">${i===0?'your half':''}</span></div><div class="half" id="R${i}"><div class="wait"></div><span class="label">${i===0?'their half':''}</span></div><div class="prompt" id="p${i}"></div>${i===0?HEART_GUIDE:''}<div class="dots"><i></i><i></i><i></i></div><div class="flash"></div></div>${i<N-1?`<div class="edge" aria-hidden="true"><span>&#9656; ${i+1}</span><span>${i+1}A</span><span>${i+2} &#9656;</span></div>`:''}`).join('')+`<div class="foot"><span class="cap" id="capOut"></span><span class="date" id="dateOut"></span></div>`;
+strip.innerHTML=Array.from({length:N},(_,i)=>`<div class="slot" id="s${i}"><div class="half" id="L${i}"><span class="label">${i===0?'your half':''}</span></div><div class="half" id="R${i}"><div class="wait"></div><span class="label">${i===0?'their half':''}</span></div><div class="prompt" id="p${i}"></div>${i===0?HEART_GUIDE:''}<div class="dots"><i>&#9829;</i><i>&#9829;</i><i>&#9829;</i></div><div class="flash"></div></div>${i<N-1?`<div class="edge" aria-hidden="true"><span>&#9656; ${i+1}</span><span>${i+1}A</span><span>${i+2} &#9656;</span></div>`:''}`).join('')+`<div class="foot"><span class="cap" id="capOut"></span><span class="date" id="dateOut"></span></div>`;
 function tear(){
   if(strip.dataset.frame==='film'){strip.style.clipPath='none';return}
   const W=strip.offsetWidth,H=strip.offsetHeight,j=3.2,step=7,pts=[];let r=7;const rnd=()=>{r=(r*9301+49297)%233280;return r/233280};
@@ -195,14 +197,7 @@ $$('#frames button').forEach(b=>b.addEventListener('click',()=>{SFX.ui();setFram
 const dateText=()=>new Date(st.at).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}).toUpperCase();
 function setCaption(t){st.caption=t.replace(/[\u0000-\u001f]/g,'').slice(0,40);$('#capOut').textContent=st.caption;$('#dateOut').textContent=dateText();if(finalStrip&&st.L&&st.R)finalStrip=fullStrip(st.L,st.R)}
 $('#caption').addEventListener('input',e=>setCaption(e.target.value));
-function setPoses(p){st.poses=p;p.forEach((k,i)=>$('#p'+i).textContent=POSES[k]||'');$$('.slot').forEach(s=>s.classList.add('show'))}
-// heart first; wave hello and peace sign always in; one surprise pose; the last three shuffled for every new link
-function pickPoses(){
-  const sh=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
-  const must=[POSES.indexOf('Wave hello'),POSES.indexOf('Peace sign')];
-  const rest=sh([...POSES.keys()].filter(k=>k!==0&&!must.includes(k)));
-  return [0,...sh([...must,rest[0]])];
-}
+function setPoses(){PROMPTS.forEach((t,i)=>$('#p'+i).textContent=t);$$('.slot').forEach(s=>s.classList.add('show'))}
 
 // --- sound: one warm bus with a soft room reverb ---
 let AC,bus,muted=false;try{muted=localStorage.getItem('booth-mute')==='1'}catch{}
@@ -312,20 +307,20 @@ async function shoot(){
   if(st.busy) return;
   ac();await AC.resume();SFX.ui();
   if(!await camOn()) return;
-  if(!st.poses) setPoses(pickPoses());
+  setPoses();
   st.busy=true;st.mine=[];['#again','#send','#save','#linkBox','#fresh'].forEach(s=>show(s,false));$('#start').disabled=true;
   for(let i=0;i<N;i++){clearHalf($('#'+st.side+i));$('#s'+i).classList.remove('develop')}
   const t0=AC.currentTime+.3,total=4+N*8;
   for(let b=1;b<4;b++)SFX.tick(t0+b*BEAT,b===3);
   for(let p=0;p<N-1;p++)for(let k=5;k<8;k++)SFX.tick(t0+(4+p*8+k)*BEAT,k===7);
-  live(0);say(POSES[st.poses[0]]);hint(`First pose: ${POSES[st.poses[0]]}`);
+  live(0);say(PROMPTS[0]);hint('Make half a heart with one hand, fingertips on the middle line.');
   for(let b=0;b<total;b++){
     await waitUntil(t0+b*BEAT);blink();
     const pose=Math.floor((b-4)/8),inBar=(b-4)%8;
     if(b<4){if(b>0)dots(0,b)}
     else if(inBar===0){
       SFX.shutter(AC.currentTime);SFX.wind(AC.currentTime+.2);st.mine[pose]=grab(pose);lamp.classList.remove('solid');
-      if(pose+1<N){live(pose+1);const p=POSES[st.poses[pose+1]];say(p);hint(`Next: ${p}`)}
+      if(pose+1<N){live(pose+1);hint('Next photo: any pose. Hold it when the hearts fill.')}
     }
     else if(inBar>=5&&pose+1<N)dots(pose+1,inBar-4);
   }
@@ -412,7 +407,7 @@ const linkFor=id=>`${location.origin}${location.pathname}?b=${id}`;
 async function sendHost(){
   $('#send').disabled=true;hint('Uploading your half…');
   try{
-    const {id}=await api('POST','',{half:column(st.mine),poses:st.poses,frame:st.frame,caption:st.caption});
+    const {id}=await api('POST','',{half:column(st.mine),frame:st.frame,caption:st.caption});
     st.id=id;rememberBooth(id);history.replaceState(null,'',`?b=${id}`);SFX.ui();showLink();
   }catch(e){hint('Could not upload: '+e.message+'. Try again.')}
   $('#send').disabled=false;
@@ -441,7 +436,7 @@ async function boot(){
   if(!/^[a-z0-9]{10}$/.test(id)){hint('That link looks broken. Ask your friend to send it again.');return}
   st.id=id;
   let b;try{b=await api('GET','/'+id)}catch(e){hint(e.status===404?'That strip has expired or never existed.':'Could not open the strip. Check your connection.');return}
-  if(Array.isArray(b.poses))setPoses(b.poses);
+  setPoses();
   if(b.frame)setFrame(b.frame,false);
   if(b.at)st.at=b.at;if(typeof b.caption==='string'){$('#caption').value=b.caption;setCaption(b.caption)}
   const mine=myBooths().includes(id);
