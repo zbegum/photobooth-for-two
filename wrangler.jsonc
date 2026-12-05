@@ -1,0 +1,10 @@
+{
+  "name": "photobooth-for-two",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-11-01",
+  "assets": { "directory": "./docs", "binding": "ASSETS" },
+  "kv_namespaces": [
+    // id is filled in after: npx wrangler kv namespace create BOOTHS
+    { "binding": "BOOTHS", "id": "REPLACE_WITH_KV_ID" }
+  ]
+}
