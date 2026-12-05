@@ -79,10 +79,25 @@ button[disabled]{opacity:.4;cursor:default}
 .frames [data-f=classic] i{background:#fbf9f4}
 .frames [data-f=black] i{background:#151311}
 .frames [data-f=cream] i{background:#eadfc8}
+.frames [data-k] i{width:22px;height:22px;border-radius:50%}
+.frames [data-k=vintage] i{background:linear-gradient(135deg,#f3ead6,#8a7a63 55%,#2a2118)}
+.frames [data-k=hicon] i{background:linear-gradient(135deg,#fff 45%,#000 55%)}
+.frames [data-k=silver] i{background:linear-gradient(135deg,#eeeeec,#8d8d8b 55%,#3a3a3a)}
+.frames [data-k=sepia] i{background:linear-gradient(135deg,#fbecc9,#a5754a 55%,#3b2211)}
+.frames [data-k=cyan] i{background:linear-gradient(135deg,#e6f0f3,#4f7f9d 55%,#0b2140)}
+.frames [data-k=color] i{background:linear-gradient(135deg,#f6d9a8,#d98a6a 40%,#6f9aa0 70%,#2b2a33)}
+.frames button[disabled]{opacity:.45}
+.frames .note{flex-basis:100%;font-size:12px;color:var(--faint)}
 .half{position:relative;overflow:hidden}
 .half+.half{box-shadow:inset 1px 0 #ffffff22}
 .half canvas,.half video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .half video{transform:scaleX(-1);filter:grayscale(1) contrast(1.75) brightness(1.12) sepia(.22) blur(.5px)}
+/* live preview roughly matches the filter baked in at the shutter */
+.strip[data-filter=hicon] .half video{filter:grayscale(1) contrast(2.7) brightness(1.12)}
+.strip[data-filter=silver] .half video{filter:grayscale(1) contrast(1.25) brightness(1.1) blur(.4px)}
+.strip[data-filter=sepia] .half video{filter:grayscale(1) contrast(1.5) brightness(1.06) sepia(.95)}
+.strip[data-filter=cyan] .half video{filter:grayscale(1) contrast(1.5) brightness(1.05) sepia(1) hue-rotate(175deg) saturate(1.6)}
+.strip[data-filter=color] .half video{filter:contrast(1.15) saturate(.7) sepia(.28) brightness(1.08) blur(.4px)}
 /* live preview: flash falloff toward the outer edge, then grain */
 .half.live::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:1;background:radial-gradient(ellipse 120% 95% at var(--fx,100%) 38%,#fff2 0,transparent 35%,#0006 70%,#000c 100%)}
 #R0.live,#R1.live,#R2.live,#R3.live{--fx:0%}
@@ -126,9 +141,13 @@ button[disabled]{opacity:.4;cursor:default}
     <div class="top"><button class="mute" id="mute" aria-pressed="false">Sound on</button></div>
     <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 29 4.5 17.6a7.2 7.2 0 0 1 10.2-10.2L16 8.7V29Z" fill="currentColor"/><path d="M16 29 27.5 17.6a7.2 7.2 0 0 0-10.2-10.2L16 8.7" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3 2.4"/></svg>
     <h1 id="title"><span>Half here</span><span>half there</span><span>one strip</span></h1>
-    <p class="lede" id="lede">Four frames, starting with a heart you make together across the middle line. Take your side, send the link, and your friend poses into the other side. The booth prints the strip when you're both in.</p>
+    <p class="lede" id="lede">Four frames. On the second, you each make half a heart across the middle line. Take your side, send the link, and your friend poses into the other side. The booth prints the strip when you're both in.</p>
     <div class="frames" id="frames" role="radiogroup" aria-label="Frame"><span>Frame</span>
       <button role="radio" data-f="film"><i></i>Film</button><button role="radio" data-f="classic"><i></i>Classic</button><button role="radio" data-f="black"><i></i>Black</button><button role="radio" data-f="cream"><i></i>Cream</button>
+    </div>
+    <div class="frames" id="filters" role="radiogroup" aria-label="Filter"><span>Filter</span>
+      <button role="radio" data-k="vintage"><i></i>Vintage</button><button role="radio" data-k="hicon"><i></i>High contrast</button><button role="radio" data-k="silver"><i></i>Silver</button><button role="radio" data-k="sepia"><i></i>Sepia</button><button role="radio" data-k="cyan"><i></i>Cyanotype</button><button role="radio" data-k="color"><i></i>Faded color</button>
+      <span class="note" id="filterNote" hidden></span>
     </div>
     <input class="caption" id="caption" maxlength="40" placeholder="Write something for the bottom" aria-label="Text for the bottom of the strip" autocomplete="off">
     <div class="btns">
@@ -159,8 +178,9 @@ const N=4, HW=640, HH=720, BPM=92, BEAT=60/BPM;   // a half is 640x720 (8:9); a 
 // the first frame is always the heart: each of you makes half a heart with one hand, fingertips on the middle line
 const HEART_D='M50 88 12 52C-2 38 4 14 24 12c12-1 21 6 26 16 5-10 14-17 26-16 20 2 26 26 12 40Z';
 const HEART_GUIDE=`<svg class="heartGuide" viewBox="0 0 100 100" aria-hidden="true"><path d="${HEART_D}" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="7 6" stroke-linecap="round"/><line x1="50" y1="4" x2="50" y2="96" stroke="#fff8" stroke-width="1.5"/></svg>`;
-const PROMPTS=['Half a heart ♥','','',''];   // only the first frame has a prompt; the other three are free
-const st={caption:'',at:Date.now(),frame:'film',L:null,R:null,role:'host',side:'L',id:null,mine:[],host:null,poses:null,stream:null,busy:false,poll:null};
+const HEART=1;                                    // the heart is the second photo
+const PROMPTS=['','Half a heart ♥','',''];   // only the heart frame has a prompt; the other three are free
+const st={filter:'vintage',raw:[],sent:false,caption:'',at:Date.now(),frame:'film',L:null,R:null,role:'host',side:'L',id:null,mine:[],host:null,poses:null,stream:null,busy:false,poll:null};
 const hint=t=>$('#hint').textContent=t;
 const show=(id,on)=>$(id).hidden=!on;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -173,7 +193,7 @@ const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // --- strip markup and torn paper edge ---
 const strip=$('#strip');
-strip.innerHTML=Array.from({length:N},(_,i)=>`<div class="slot" id="s${i}"><div class="half" id="L${i}"><span class="label">${i===0?'your half':''}</span></div><div class="half" id="R${i}"><div class="wait"></div><span class="label">${i===0?'their half':''}</span></div><div class="prompt" id="p${i}"></div>${i===0?HEART_GUIDE:''}<div class="dots"><i>&#9829;</i><i>&#9829;</i><i>&#9829;</i></div><div class="flash"></div></div>${i<N-1?`<div class="edge" aria-hidden="true"><span>&#9656; ${i+1}</span><span>${i+1}A</span><span>${i+2} &#9656;</span></div>`:''}`).join('')+`<div class="foot"><span class="cap" id="capOut"></span><span class="date" id="dateOut"></span></div>`;
+strip.innerHTML=Array.from({length:N},(_,i)=>`<div class="slot" id="s${i}"><div class="half" id="L${i}"><span class="label">${i===0?'your half':''}</span></div><div class="half" id="R${i}"><div class="wait"></div><span class="label">${i===0?'their half':''}</span></div><div class="prompt" id="p${i}"></div>${i===HEART?HEART_GUIDE:''}<div class="dots"><i>&#9829;</i><i>&#9829;</i><i>&#9829;</i></div><div class="flash"></div></div>${i<N-1?`<div class="edge" aria-hidden="true"><span>&#9656; ${i+1}</span><span>${i+1}A</span><span>${i+2} &#9656;</span></div>`:''}`).join('')+`<div class="foot"><span class="cap" id="capOut"></span><span class="date" id="dateOut"></span></div>`;
 function tear(){
   if(strip.dataset.frame==='film'){strip.style.clipPath='none';return}
   const W=strip.offsetWidth,H=strip.offsetHeight,j=3.2,step=7,pts=[];let r=7;const rnd=()=>{r=(r*9301+49297)%233280;return r/233280};
@@ -236,9 +256,21 @@ const lamp=$('#lamp');
 function blink(){lamp.classList.add('on');setTimeout(()=>lamp.classList.remove('on'),120)}
 function dots(i,n){$$('#s'+i+' .dots i').forEach((d,k)=>d.classList.toggle('on',k<n));lamp.classList.toggle('solid',n>=3)}
 
-// --- vintage photobooth print, baked into the pixels ---
+// --- photobooth print filters, baked into the pixels ---
+// k: contrast (smoothstep passes), pull: faded-black range, grain, bloom, and the print tone from shadow colour to highlight colour.
+// color: keeps colour instead of turning the photo black and white.
+const FILTERS={
+  vintage:{k:1.6,pull:[.12,.2],grain:.075,bloom:.55,dark:[17,7,0],light:[258,255,229]},
+  hicon:{k:3,pull:[0,.03],grain:.1,bloom:.3,dark:[6,6,6],light:[255,255,252]},
+  silver:{k:.8,pull:[.1,.15],grain:.06,bloom:.7,dark:[26,26,28],light:[244,244,241]},
+  sepia:{k:1.6,pull:[.08,.14],grain:.07,bloom:.55,dark:[44,24,10],light:[255,238,204]},
+  cyan:{k:1.8,pull:[.04,.1],grain:.07,bloom:.45,dark:[8,28,62],light:[232,242,246]},
+  color:{k:1,pull:[.1,.16],grain:.06,bloom:.6,dark:[34,24,36],light:[255,244,222],color:true}
+};
 // side: which half of the frame this is, so the flash falloff and vignette run across the whole frame, not each half
-function vintage(c,side){
+function curve(l,k){for(let n=0;n<Math.floor(k);n++)l=l*l*(3-2*l);const fr=k%1;if(fr){l=(l*l*(3-2*l))*fr+l*(1-fr)}return l}
+function vintage(c,side,f){
+  const F=FILTERS[f]||FILTERS.vintage;
   const x=c.getContext('2d'),W=c.width,H=c.height;
   // a small, smoothed copy gives soft focus and highlight bloom (halation)
   const sm=document.createElement('canvas');sm.width=W/10;sm.height=H/10;const sx=sm.getContext('2d');sx.imageSmoothingQuality='high';sx.drawImage(c,0,0,sm.width,sm.height);
@@ -246,21 +278,25 @@ function vintage(c,side){
   const d=x.getImageData(0,0,W,H),p=d.data,b=bx.getImageData(0,0,W,H).data;
   const GW=W>>1,GH=H>>1,g=new Float32Array(GW*GH);for(let k=0;k<g.length;k++)g[k]=Math.random()+Math.random()-1; // clumpy grain at half resolution
   const fx=side==='L'?W*.98:W*.02,fy=H*.38,R=Math.hypot(W,H*.75);   // flash hotspot sits near the middle line, upper third
-  const tilt=(Math.random()-.5)*.3,pull=.12+Math.random()*.08;        // uneven exposure and print density
+  const tilt=(Math.random()-.5)*.3,pull=F.pull[0]+Math.random()*(F.pull[1]-F.pull[0]);   // uneven exposure and print density
+  const [d0,d1,d2]=F.dark,[l0,l1,l2]=F.light,cl=v=>v<0?0:v>1?1:v;
+  // one tone: exposure, contrast curve, faded blacks, grain
+  const tone=(v,bv,ff,gr)=>{let l=cl((v*.78+bv*.22+Math.max(0,bv-.55)*F.bloom)*ff);l=curve(l,F.k);l=pull*.55+l*(.97-pull*.55);return cl(l+gr*F.grain*(.4+l*(1-l)*2.4))};
   for(let y=0;y<H;y++)for(let X=0;X<W;X++){
     const i=(y*W+X)*4;
-    const lum=(p[i]*.3+p[i+1]*.59+p[i+2]*.11)/255,blum=(b[i]*.3+b[i+1]*.59+b[i+2]*.11)/255;
-    let l=lum*.78+blum*.22+Math.max(0,blum-.55)*.55;                 // soft focus + bloom
     const r=Math.hypot(X-fx,(y-fy)*1.25)/R;
-    l*=1.22-1.15*r*r;                                                 // hard flash falloff: bright centre, dark edges
-    l*=1+tilt*(y/H-.5);
-    l=Math.max(0,Math.min(1,l));
-    l=l*l*(3-2*l);l=l*l*(3-2*l)*.6+l*.4;                              // strong contrast curve
-    l=pull*.55+l*(.97-pull*.55);                                      // faded blacks, slightly dull whites
-    l+=g[(y>>1)*GW+(X>>1)]*.075*(.4+l*(1-l)*2.4)+(Math.random()-.5)*.03;
-    l=Math.max(0,Math.min(1,l));
-    const v=l*255,w=1-l;
-    p[i]=v+w*14+3;p[i+1]=v+w*7;p[i+2]=v*.9+w*-2;                      // warm silver toning, browner in the shadows
+    const ff=(1.22-1.15*r*r)*(1+tilt*(y/H-.5));                       // hard flash falloff: bright centre, dark edges
+    const gr=g[(y>>1)*GW+(X>>1)]+(Math.random()-.5)*.4;
+    if(F.color){
+      // faded colour print: each channel through the same curve, lifted shadows, warm highlights
+      const a=tone(p[i]/255,b[i]/255,ff,gr),e=tone(p[i+1]/255,b[i+1]/255,ff,gr),o=tone(p[i+2]/255,b[i+2]/255,ff,gr);
+      const s=(a+e+o)/3,sat=.72;
+      const R2=s+(a-s)*sat,G2=s+(e-s)*sat,B2=s+(o-s)*sat;
+      p[i]=d0+(l0-d0)*R2;p[i+1]=d1+(l1-d1)*G2;p[i+2]=d2+(l2-d2)*B2;
+    }else{
+      const l=tone((p[i]*.3+p[i+1]*.59+p[i+2]*.11)/255,(b[i]*.3+b[i+1]*.59+b[i+2]*.11)/255,ff,gr);
+      p[i]=d0+(l0-d0)*l;p[i+1]=d1+(l1-d1)*l;p[i+2]=d2+(l2-d2)*l;      // print tone from shadow colour to highlight colour
+    }
   }
   x.putImageData(d,0,0);
   // chemical stains and uneven development near the edges
@@ -295,7 +331,8 @@ function grab(i){
   const x=c.getContext('2d'),vw=v.videoWidth||1280,vh=v.videoHeight||720,r=HW/HH;
   let sw=vh*r,sh=vh;if(sw>vw){sw=vw;sh=vw/r}
   x.translate(HW,0);x.scale(-1,1);x.drawImage(v,(vw-sw)/2,(vh-sh)/2,sw,sh,0,0,HW,HH);x.setTransform(1,0,0,1,0,0);
-  vintage(c,st.side);v.replaceWith(c);h.classList.remove('live');dots(i,0);
+  const raw=document.createElement('canvas');raw.width=HW;raw.height=HH;raw.getContext('2d').drawImage(c,0,0);st.raw[i]=raw;   // keep the unfiltered shot so the filter can change before sending
+  vintage(c,st.side,st.filter);v.replaceWith(c);h.classList.remove('live');dots(i,0);
   for(const f of [$('#s'+i+' .flash'),$('#screenFlash')]){f.classList.remove('go');void f.offsetWidth;f.classList.add('go')}
   return c;
 }
@@ -308,19 +345,20 @@ async function shoot(){
   ac();await AC.resume();SFX.ui();
   if(!await camOn()) return;
   setPoses();
-  st.busy=true;st.mine=[];['#again','#send','#save','#linkBox','#fresh'].forEach(s=>show(s,false));$('#start').disabled=true;
+  st.busy=true;st.mine=[];st.raw=[];['#again','#send','#save','#linkBox','#fresh'].forEach(s=>show(s,false));$('#start').disabled=true;
   for(let i=0;i<N;i++){clearHalf($('#'+st.side+i));$('#s'+i).classList.remove('develop')}
   const t0=AC.currentTime+.3,total=4+N*8;
   for(let b=1;b<4;b++)SFX.tick(t0+b*BEAT,b===3);
   for(let p=0;p<N-1;p++)for(let k=5;k<8;k++)SFX.tick(t0+(4+p*8+k)*BEAT,k===7);
-  live(0);say(PROMPTS[0]);hint('Make half a heart with one hand, fingertips on the middle line.');
+  const cue=i=>{if(PROMPTS[i])say(PROMPTS[i]);hint(i===HEART?'Make half a heart with one hand, fingertips on the middle line.':(i===0?'First photo: any pose. Hold it when the hearts fill.':'Next photo: any pose. Hold it when the hearts fill.'))};
+  live(0);cue(0);
   for(let b=0;b<total;b++){
     await waitUntil(t0+b*BEAT);blink();
     const pose=Math.floor((b-4)/8),inBar=(b-4)%8;
     if(b<4){if(b>0)dots(0,b)}
     else if(inBar===0){
       SFX.shutter(AC.currentTime);SFX.wind(AC.currentTime+.2);st.mine[pose]=grab(pose);lamp.classList.remove('solid');
-      if(pose+1<N){live(pose+1);hint('Next photo: any pose. Hold it when the hearts fill.')}
+      if(pose+1<N){live(pose+1);cue(pose+1)}
     }
     else if(inBar>=5&&pose+1<N)dots(pose+1,inBar-4);
   }
@@ -407,8 +445,8 @@ const linkFor=id=>`${location.origin}${location.pathname}?b=${id}`;
 async function sendHost(){
   $('#send').disabled=true;hint('Uploading your half…');
   try{
-    const {id}=await api('POST','',{half:column(st.mine),frame:st.frame,caption:st.caption});
-    st.id=id;rememberBooth(id);history.replaceState(null,'',`?b=${id}`);SFX.ui();showLink();
+    const {id}=await api('POST','',{half:column(st.mine),frame:st.frame,caption:st.caption,filter:st.filter});
+    st.sent=true;lockFilter('Filter is set for this strip.');st.id=id;rememberBooth(id);history.replaceState(null,'',`?b=${id}`);SFX.ui();showLink();
   }catch(e){hint('Could not upload: '+e.message+'. Try again.')}
   $('#send').disabled=false;
 }
@@ -438,11 +476,12 @@ async function boot(){
   let b;try{b=await api('GET','/'+id)}catch(e){hint(e.status===404?'That strip has expired or never existed.':'Could not open the strip. Check your connection.');return}
   setPoses();
   if(b.frame)setFrame(b.frame,false);
+  setFilter(b.filter||'vintage',false);lockFilter(b.guest?'':'Your friend picked this filter, so both halves match.');
   if(b.at)st.at=b.at;if(typeof b.caption==='string'){$('#caption').value=b.caption;setCaption(b.caption)}
   const mine=myBooths().includes(id);
   st.mine=await fill('L',b.host);
   if(b.guest){const R=await fill('R',b.guest);finished(st.mine,R,false);hint('This strip is finished.');return}
-  if(mine){showLink();return}
+  if(mine){lockFilter('Filter is set for this strip.');showLink();return}
   st.role='guest';st.side='R';st.host=st.mine;st.mine=[];
   $('#L0 .label').textContent='their half';$('#R0 .label').textContent='your half';
   setTitle(['Your turn','finish','the strip']);
@@ -461,6 +500,17 @@ $('#copy').addEventListener('click',async()=>{
 });
 $('#save').addEventListener('click',()=>{SFX.ui();finalStrip.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='photobooth-strip.png';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)},'image/png')});
 {let f='film';try{f=localStorage.getItem('booth-frame')||f}catch{}setFrame(f,false)}
+// --- filter picker: the host picks before sending; the friend shoots in the same filter ---
+function setFilter(k,save){
+  if(!FILTERS[k])k='vintage';st.filter=k;strip.dataset.filter=k;
+  $$('#filters button').forEach(b=>b.setAttribute('aria-checked',b.dataset.k===k));
+  if(save)try{localStorage.setItem('booth-filter',k)}catch{}
+  // re-develop shots already taken (not yet sent) in the new filter
+  if(!st.sent&&!st.busy)st.raw.forEach((raw,i)=>{if(!raw)return;const c=document.createElement('canvas');c.width=HW;c.height=HH;c.getContext('2d').drawImage(raw,0,0);vintage(c,st.side,k);const old=st.mine[i];if(old&&old.parentNode)old.replaceWith(c);st.mine[i]=c});
+}
+function lockFilter(note){$$('#filters button').forEach(b=>b.disabled=true);$('#filterNote').textContent=note;show('#filterNote',!!note)}
+$$('#filters button').forEach(b=>b.addEventListener('click',()=>{SFX.ui();setFilter(b.dataset.k,true)}));
+{let k='vintage';try{k=localStorage.getItem('booth-filter')||k}catch{}setFilter(k,false)}
 setCaption('');
 boot();
 }

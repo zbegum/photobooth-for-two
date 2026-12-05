@@ -22,6 +22,7 @@ function newId() {
   return [...b].map(x => a[x % a.length]).join('');
 }
 const frameOk = f => ['film', 'classic', 'black', 'cream'].includes(f);
+const filterOk = f => ['vintage', 'hicon', 'silver', 'sepia', 'cyan', 'color'].includes(f);
 const cleanCaption = c => typeof c === 'string' ? c.replace(/[\u0000-\u001f]/g, '').slice(0, 40) : '';
 const posesOk = p => Array.isArray(p) && p.length === 4 && p.every(n => Number.isInteger(n) && n >= 0 && n < 64);
 async function readHalf(req) {
@@ -36,16 +37,16 @@ async function readHalf(req) {
 async function api(req, env, id) {
   try {
     if (req.method === 'POST' && !id) {
-      const { half, poses, frame, caption } = await readHalf(req);
+      const { half, poses, frame, caption, filter } = await readHalf(req);
       const nid = newId();
-      await env.BOOTHS.put(nid, JSON.stringify({ host: half, guest: null, poses: posesOk(poses) ? poses : null, frame: frameOk(frame) ? frame : null, caption: cleanCaption(caption), at: Date.now() }), { expirationTtl: TTL });
+      await env.BOOTHS.put(nid, JSON.stringify({ host: half, guest: null, poses: posesOk(poses) ? poses : null, frame: frameOk(frame) ? frame : null, filter: filterOk(filter) ? filter : null, caption: cleanCaption(caption), at: Date.now() }), { expirationTtl: TTL });
       return json(201, { id: nid });
     }
     if (!id || !idOk(id)) return json(404, { error: 'no such booth' });
     const raw = await env.BOOTHS.get(id);
     if (!raw) return json(404, { error: 'no such booth' });
     const booth = JSON.parse(raw);
-    if (req.method === 'GET') return json(200, { host: booth.host, guest: booth.guest, poses: booth.poses || null, frame: booth.frame || null, caption: booth.caption || '', at: booth.at || null });
+    if (req.method === 'GET') return json(200, { host: booth.host, guest: booth.guest, poses: booth.poses || null, frame: booth.frame || null, filter: booth.filter || null, caption: booth.caption || '', at: booth.at || null });
     if (req.method === 'PUT') {
       if (booth.guest) return json(409, { error: 'this strip is already finished' });
       booth.guest = (await readHalf(req)).half; booth.done = Date.now();
