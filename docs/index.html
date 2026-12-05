@@ -141,13 +141,12 @@ button[disabled]{opacity:.4;cursor:default}
     <div class="top"><button class="mute" id="mute" aria-pressed="false">Sound on</button></div>
     <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 29 4.5 17.6a7.2 7.2 0 0 1 10.2-10.2L16 8.7V29Z" fill="currentColor"/><path d="M16 29 27.5 17.6a7.2 7.2 0 0 0-10.2-10.2L16 8.7" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3 2.4"/></svg>
     <h1 id="title"><span>Half here</span><span>half there</span><span>one strip</span></h1>
-    <p class="lede" id="lede">Four frames. On the second, you each make half a heart across the middle line. Take your side, send the link, and your friend poses into the other side. The booth prints the strip when you're both in.</p>
+    <p class="lede" id="lede">Four frames: smile, half a heart each across the middle line, blow a kiss, silly face. Pick a filter at the end. Take your side, send the link, and your friend poses into the other side. The booth prints the strip when you're both in.</p>
     <div class="frames" id="frames" role="radiogroup" aria-label="Frame"><span>Frame</span>
       <button role="radio" data-f="film"><i></i>Film</button><button role="radio" data-f="classic"><i></i>Classic</button><button role="radio" data-f="black"><i></i>Black</button><button role="radio" data-f="cream"><i></i>Cream</button>
     </div>
-    <div class="frames" id="filters" role="radiogroup" aria-label="Filter"><span>Filter</span>
+    <div class="frames" id="filters" role="radiogroup" aria-label="Filter" hidden><span>Filter</span>
       <button role="radio" data-k="vintage"><i></i>Vintage</button><button role="radio" data-k="hicon"><i></i>High contrast</button><button role="radio" data-k="silver"><i></i>Silver</button><button role="radio" data-k="sepia"><i></i>Sepia</button><button role="radio" data-k="cyan"><i></i>Cyanotype</button><button role="radio" data-k="color"><i></i>Faded color</button>
-      <span class="note" id="filterNote" hidden></span>
     </div>
     <input class="caption" id="caption" maxlength="40" placeholder="Write something for the bottom" aria-label="Text for the bottom of the strip" autocomplete="off">
     <div class="btns">
@@ -179,8 +178,8 @@ const N=4, HW=640, HH=720, BPM=92, BEAT=60/BPM;   // a half is 640x720 (8:9); a 
 const HEART_D='M50 88 12 52C-2 38 4 14 24 12c12-1 21 6 26 16 5-10 14-17 26-16 20 2 26 26 12 40Z';
 const HEART_GUIDE=`<svg class="heartGuide" viewBox="0 0 100 100" aria-hidden="true"><path d="${HEART_D}" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="7 6" stroke-linecap="round"/><line x1="50" y1="4" x2="50" y2="96" stroke="#fff8" stroke-width="1.5"/></svg>`;
 const HEART=1;                                    // the heart is the second photo
-const PROMPTS=['','Half a heart ♥','',''];   // only the heart frame has a prompt; the other three are free
-const st={filter:'vintage',raw:[],sent:false,caption:'',at:Date.now(),frame:'film',L:null,R:null,role:'host',side:'L',id:null,mine:[],host:null,poses:null,stream:null,busy:false,poll:null};
+const PROMPTS=['Smile','Half a heart ♥','Blow a kiss','Silly face'];   // both people see all four
+const st={filter:'vintage',raw:{L:[],R:[]},caption:'',at:Date.now(),frame:'film',L:null,R:null,role:'host',side:'L',id:null,mine:[],host:null,poses:null,stream:null,busy:false,poll:null};
 const hint=t=>$('#hint').textContent=t;
 const show=(id,on)=>$(id).hidden=!on;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -331,7 +330,7 @@ function grab(i){
   const x=c.getContext('2d'),vw=v.videoWidth||1280,vh=v.videoHeight||720,r=HW/HH;
   let sw=vh*r,sh=vh;if(sw>vw){sw=vw;sh=vw/r}
   x.translate(HW,0);x.scale(-1,1);x.drawImage(v,(vw-sw)/2,(vh-sh)/2,sw,sh,0,0,HW,HH);x.setTransform(1,0,0,1,0,0);
-  const raw=document.createElement('canvas');raw.width=HW;raw.height=HH;raw.getContext('2d').drawImage(c,0,0);st.raw[i]=raw;   // keep the unfiltered shot so the filter can change before sending
+  const raw=document.createElement('canvas');raw.width=HW;raw.height=HH;raw.getContext('2d').drawImage(c,0,0);st.raw[st.side][i]=raw;   // the unfiltered shot is what gets uploaded; the filter is picked at the end
   vintage(c,st.side,st.filter);v.replaceWith(c);h.classList.remove('live');dots(i,0);
   for(const f of [$('#s'+i+' .flash'),$('#screenFlash')]){f.classList.remove('go');void f.offsetWidth;f.classList.add('go')}
   return c;
@@ -345,12 +344,12 @@ async function shoot(){
   ac();await AC.resume();SFX.ui();
   if(!await camOn()) return;
   setPoses();
-  st.busy=true;st.mine=[];st.raw=[];['#again','#send','#save','#linkBox','#fresh'].forEach(s=>show(s,false));$('#start').disabled=true;
+  st.busy=true;st.mine=[];st.raw[st.side]=[];['#again','#send','#save','#linkBox','#fresh'].forEach(s=>show(s,false));$('#start').disabled=true;
   for(let i=0;i<N;i++){clearHalf($('#'+st.side+i));$('#s'+i).classList.remove('develop')}
   const t0=AC.currentTime+.3,total=4+N*8;
   for(let b=1;b<4;b++)SFX.tick(t0+b*BEAT,b===3);
   for(let p=0;p<N-1;p++)for(let k=5;k<8;k++)SFX.tick(t0+(4+p*8+k)*BEAT,k===7);
-  const cue=i=>{if(PROMPTS[i])say(PROMPTS[i]);hint(i===HEART?'Make half a heart with one hand, fingertips on the middle line.':(i===0?'First photo: any pose. Hold it when the hearts fill.':'Next photo: any pose. Hold it when the hearts fill.'))};
+  const cue=i=>{say(PROMPTS[i]);hint(i===HEART?'Make half a heart with one hand, fingertips on the middle line.':`${PROMPTS[i]}. Hold it when the hearts fill.`)};
   live(0);cue(0);
   for(let b=0;b<total;b++){
     await waitUntil(t0+b*BEAT);blink();
@@ -371,9 +370,11 @@ async function shoot(){
 // --- images: a "half" is a 640 x 2880 JPEG column of four halves ---
 function column(cs){const c=document.createElement('canvas');c.width=HW;c.height=HH*N;const x=c.getContext('2d');cs.forEach((m,i)=>x.drawImage(m,0,i*HH));return c.toDataURL('image/jpeg',.85)}
 function load(src){return new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=src})}
+// develop an unfiltered shot in a filter, as a new canvas
+function develop(raw,side,k){const c=document.createElement('canvas');c.width=HW;c.height=HH;c.getContext('2d').drawImage(raw,0,0);vintage(c,side,k);return c}
 async function fill(side,src){
-  const img=await load(src),res=[],h=img.height/N;
-  for(let i=0;i<N;i++){const c=document.createElement('canvas');c.width=HW;c.height=HH;c.getContext('2d').drawImage(img,0,i*h,img.width,h,0,0,HW,HH);res.push(c);const el=$('#'+side+i);clearHalf(el);el.querySelector('.wait')?.remove();el.prepend(c)}
+  const img=await load(src),res=[],h=img.height/N;st.raw[side]=[];
+  for(let i=0;i<N;i++){const r=document.createElement('canvas');r.width=HW;r.height=HH;r.getContext('2d').drawImage(img,0,i*h,img.width,h,0,0,HW,HH);st.raw[side][i]=r;const c=develop(r,side,st.filter);res.push(c);const el=$('#'+side+i);clearHalf(el);el.querySelector('.wait')?.remove();el.prepend(c)}
   return res;
 }
 // each frame: side padding, top, gap between photos, bottom, paper colour, photo corner radius
@@ -409,7 +410,7 @@ function fullStrip(L,R){
 let finalStrip=null;
 async function finished(L,R,fresh){
   st.L=L;st.R=R;finalStrip=fullStrip(L,R);
-  ['#start','#again','#send','#linkBox','#waiting','#save','#fresh'].forEach(s=>show(s,false));
+  ['#start','#again','#send','#linkBox','#waiting','#save','#fresh'].forEach(s=>show(s,false));show('#filters',true);
   $$('.label').forEach(l=>l.textContent='');$$('.slot').forEach(s=>s.classList.remove('show'));
   if(!fresh||calm){show('#save',true);show('#fresh',true);setTitle(['Both','halves','in']);return}
   setTitle(['Printing','your','strip']);hint('The booth is printing…');
@@ -445,8 +446,8 @@ const linkFor=id=>`${location.origin}${location.pathname}?b=${id}`;
 async function sendHost(){
   $('#send').disabled=true;hint('Uploading your half…');
   try{
-    const {id}=await api('POST','',{half:column(st.mine),frame:st.frame,caption:st.caption,filter:st.filter});
-    st.sent=true;lockFilter('Filter is set for this strip.');st.id=id;rememberBooth(id);history.replaceState(null,'',`?b=${id}`);SFX.ui();showLink();
+    const {id}=await api('POST','',{half:column(st.raw.L),frame:st.frame,caption:st.caption});
+    st.id=id;rememberBooth(id);history.replaceState(null,'',`?b=${id}`);SFX.ui();showLink();
   }catch(e){hint('Could not upload: '+e.message+'. Try again.')}
   $('#send').disabled=false;
 }
@@ -463,7 +464,7 @@ function waitForGuest(){
 }
 async function sendGuest(){
   $('#send').disabled=true;hint('Sending your half…');
-  try{await api('PUT','/'+st.id,{half:column(st.mine)});await finished(st.host,st.mine,true);hint('Printed. You both get the same strip.')}
+  try{await api('PUT','/'+st.id,{half:column(st.raw.R)});await finished(st.host,st.mine,true);hint('Printed. You both get the same strip.')}
   catch(e){hint(e.status===409?'Someone already finished this strip.':'Could not send: '+e.message+'. Try again.');$('#send').disabled=false}
 }
 
@@ -476,12 +477,11 @@ async function boot(){
   let b;try{b=await api('GET','/'+id)}catch(e){hint(e.status===404?'That strip has expired or never existed.':'Could not open the strip. Check your connection.');return}
   setPoses();
   if(b.frame)setFrame(b.frame,false);
-  setFilter(b.filter||'vintage',false);lockFilter(b.guest?'':'Your friend picked this filter, so both halves match.');
   if(b.at)st.at=b.at;if(typeof b.caption==='string'){$('#caption').value=b.caption;setCaption(b.caption)}
   const mine=myBooths().includes(id);
   st.mine=await fill('L',b.host);
   if(b.guest){const R=await fill('R',b.guest);finished(st.mine,R,false);hint('This strip is finished.');return}
-  if(mine){lockFilter('Filter is set for this strip.');showLink();return}
+  if(mine){showLink();return}
   st.role='guest';st.side='R';st.host=st.mine;st.mine=[];
   $('#L0 .label').textContent='their half';$('#R0 .label').textContent='your half';
   setTitle(['Your turn','finish','the strip']);
@@ -500,15 +500,16 @@ $('#copy').addEventListener('click',async()=>{
 });
 $('#save').addEventListener('click',()=>{SFX.ui();finalStrip.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='photobooth-strip.png';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)},'image/png')});
 {let f='film';try{f=localStorage.getItem('booth-frame')||f}catch{}setFrame(f,false)}
-// --- filter picker: the host picks before sending; the friend shoots in the same filter ---
+// --- filter picker: shown on the finished strip; both halves are re-developed from the unfiltered shots ---
 function setFilter(k,save){
   if(!FILTERS[k])k='vintage';st.filter=k;strip.dataset.filter=k;
   $$('#filters button').forEach(b=>b.setAttribute('aria-checked',b.dataset.k===k));
   if(save)try{localStorage.setItem('booth-filter',k)}catch{}
-  // re-develop shots already taken (not yet sent) in the new filter
-  if(!st.sent&&!st.busy)st.raw.forEach((raw,i)=>{if(!raw)return;const c=document.createElement('canvas');c.width=HW;c.height=HH;c.getContext('2d').drawImage(raw,0,0);vintage(c,st.side,k);const old=st.mine[i];if(old&&old.parentNode)old.replaceWith(c);st.mine[i]=c});
+  if(st.busy)return;
+  const dev={L:[],R:[]};
+  for(const side of ['L','R'])st.raw[side].forEach((raw,i)=>{if(!raw)return;const c=develop(raw,side,k);c.style.animation='none';const old=$('#'+side+i+' canvas');if(old)old.replaceWith(c);dev[side][i]=c});
+  if(finalStrip&&dev.L.length===N&&dev.R.length===N){st.L=dev.L;st.R=dev.R;finalStrip=fullStrip(dev.L,dev.R)}
 }
-function lockFilter(note){$$('#filters button').forEach(b=>b.disabled=true);$('#filterNote').textContent=note;show('#filterNote',!!note)}
 $$('#filters button').forEach(b=>b.addEventListener('click',()=>{SFX.ui();setFilter(b.dataset.k,true)}));
 {let k='vintage';try{k=localStorage.getItem('booth-filter')||k}catch{}setFilter(k,false)}
 setCaption('');
